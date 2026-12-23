@@ -267,10 +267,10 @@ Snapshot ReadDemo()
     if (g_demo == Demo::None) { s.onAc = true; return s; }
 
     struct Def { const wchar_t *name, *made; int design, full, cycles; double ohm; };
-    static const Def good = { L"DEMO-57", L"2025-03-12", 57000, 53800, 118, 0.10 };
-    static const Def worn = { L"DEMO-57", L"2022-09-05", 57000, 41600, 512, 0.17 };
-    static const Def bad  = { L"DEMO-57", L"2020-01-20", 57000, 27400, 934, 0.42 };
-    static const Def dual = { L"DEMO-24", L"2023-06-14", 24000, 19900, 341, 0.13 };
+    static const Def good = { L"DEMO-57", L"2025-03-12", 57000, 53800, 118, 0.17 };
+    static const Def worn = { L"DEMO-57", L"2022-09-05", 57000, 41600, 512, 0.30 };
+    static const Def bad  = { L"DEMO-57", L"2020-01-20", 57000, 27400, 934, 0.75 };
+    static const Def dual = { L"DEMO-24", L"2023-06-14", 24000, 19900, 341, 0.30 };
     std::vector<const Def*> defs;
     defs.reserve(2);
     switch (g_demo) {

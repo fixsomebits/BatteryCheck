@@ -322,9 +322,9 @@ void PaintVerdict(HDC dc, Graphics& gr, const Rects& r)
         Gdiplus::Pen arc(GC(p.Of(v.level)), (REAL)th);
         arc.SetStartCap(Gdiplus::LineCapRound);
         arc.SetEndCap(Gdiplus::LineCapRound);
-        REAL sweep = (REAL)(3.6 * std::min(100.0, health));
-        if (sweep >= 359.5f) gr.DrawEllipse(&arc, x, y, w, w);
-        else gr.DrawArc(&arc, x, y, w, w, -90, std::max(sweep, 0.1f));
+        REAL cap = (REAL)(th * 57.2958 / w);      // angle of one round end, must not hide the gap
+        if (health >= 100) gr.DrawEllipse(&arc, x, y, w, w);
+        else gr.DrawArc(&arc, x, y, w, w, -90 + cap, std::max((REAL)(3.6 * health) - 2 * cap, 0.1f));
     }
     gr.Flush(Gdiplus::FlushIntentionSync);
     RECT t{ cx - d / 2, top, cx + d / 2, top + d };
@@ -460,6 +460,7 @@ void PaintSeries(HDC dc, Graphics& gr, RECT r, StrId title, const wchar_t* unit,
     t.top += DrawStr(dc, last >= 0 ? g.fBold : g.fText, last >= 0 ? p.text : p.dim, t, now, DT_SINGLELINE | DT_END_ELLIPSIS) + S(4);
     if (last < 0) return;
     if (hi - lo < minRange) { double m = (hi + lo) / 2; lo = std::max(0.0, m - minRange / 2); hi = lo + minRange; }
+    if (pct && hi > 100) { lo -= hi - 100; hi = 100; }
     RECT c{ r.left, t.top, r.right, r.bottom - S(18) };
     if (c.bottom - c.top < S(16)) return;
     double total = g.test.TotalSeconds();

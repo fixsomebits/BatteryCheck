@@ -21,6 +21,7 @@ struct TestResult {
     Level level = Level::Unknown;   // Unknown = not enough data
     double avgWatts = -1;
     double sagPercent = -1;         // voltage drop when the load is switched on
+    double sagWarn = 7, sagFail = 12;   // limits for this load, see SagLimits()
     double excess = -1;             // drop of the charge level that the consumption does not explain (points)
     double expected = 0;            // drop that it does explain
     double startPercent = -1, endPercent = -1;
@@ -28,9 +29,13 @@ struct TestResult {
     int loadSeconds = 0;
     int battery = -1;               // index of the battery that was tested
     TestEnd end = TestEnd::None;
-    bool sagBad() const { return sagPercent >= 7; }
+    bool sagBad() const { return sagPercent >= sagWarn; }
     bool excessBad() const { return excess >= 5 && excess >= 0.5 * expected; }
 };
+
+// Limits of the voltage drop in percent. A healthy battery drops the more, the higher the
+// additional power is in relation to its design capacity (watts < 0 or wh <= 0: unknown).
+void SagLimits(double extraWatts, double designWh, double& warn, double& fail);
 
 // Evaluation without any user interface: gets one snapshot after the other.
 class LoadTest {
@@ -59,10 +64,11 @@ private:
     double t0_ = 0;
     int minutes_ = 5;
     int fullSum_ = kNone;
+    std::vector<int> design_;       // mWh of each battery, kNone if unknown
     std::vector<TestSample> samples_;
 };
 
-// One busy thread per logical processor (low priority, so that Windows stays usable).
+// One busy thread per logical processor (reduced priority, so that Windows stays usable).
 class CpuLoad {
 public:
     ~CpuLoad() { Set(false); }

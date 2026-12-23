@@ -4,7 +4,7 @@
 #   cmake -B build -A x64      (or -A Win32 for 32 bit)
 #   cmake --build build --config Release
 cmake_minimum_required(VERSION 3.16)
-project(BatteryCheck VERSION 1.4.7 LANGUAGES CXX RC)
+project(BatteryCheck VERSION 1.4.8 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

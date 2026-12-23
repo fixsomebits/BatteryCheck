@@ -7,9 +7,9 @@
 // keep in sync with FSBB_VERSION_W in src/resource.h and with res/app.manifest
 #define VER_MAJOR 1
 #define VER_MINOR 4
-#define VER_PATCH 7
+#define VER_PATCH 8
 #define VER_BUILD 0
-#define VER_STRING "1.4.7.0"
+#define VER_STRING "1.4.8.0"
 
 IDI_APP ICON "app.ico"
 

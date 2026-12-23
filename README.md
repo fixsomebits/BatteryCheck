@@ -58,8 +58,12 @@ A battery can report good values and still collapse under load. The load test ru
 
 | | noticeable weakness | failed |
 |---|---|---|
-| Voltage drop when the load is switched on | from 7% | from 12% |
+| Voltage drop when the load is switched on | from 7 to 18% | from 12 to 25% |
 | Unexplained drop of the charge level | from 5 points and half of the explained drop | from 10 points and at least the explained drop |
+
+The limit of the voltage drop depends on the load: the higher the additional power in relation to the design
+capacity, the more even a healthy battery drops. The limit that applies is shown next to the measured value,
+for example `4.0% (< 7.7%)`.
 
 These limits are rules of thumb, not standardised values. The test ends by itself when the power supply is
 connected or the charge level reaches 8%. An aborted test never counts as passed.

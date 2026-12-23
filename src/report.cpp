@@ -100,7 +100,8 @@ std::vector<Fact> TestFacts(const TestResult& t)
         r.push_back({ T(label), known ? v : std::wstring(T(S_NA)), known });
     };
     add(S_T_AVG, Num(t.avgWatts, 1) + L" W", t.avgWatts > 0);
-    add(S_T_SAG, PercentText(t.sagPercent, 1), t.sagPercent >= 0);
+    // the limit depends on the load, so it is shown together with the value
+    add(S_T_SAG, PercentText(t.sagPercent, 1) + (t.sagBad() ? L" (\x2265 " : L" (< ") + PercentText(t.sagWarn, 1) + L")", t.sagPercent >= 0);
     add(S_T_RUNTIME, DurationText(std::max(0, t.runtimeMin)), t.runtimeMin >= 0);
     add(S_T_EXCESS, PercentText(t.excess, 1), t.excess >= 0);
     add(S_R_LEVEL, PercentText(t.startPercent) + L" \x2192 " + PercentText(t.endPercent), t.startPercent >= 0);
@@ -304,12 +305,14 @@ static std::wstring SvgNum(double v)
 static std::wstring Gauge(double health, Level l)
 {
     const double circ = 2 * 3.14159265358979 * 52;
-    double part = std::max(0.0, std::min(100.0, health)) / 100 * circ;
+    bool whole = health >= 100;
+    // the round ends must not hide the gap
+    double part = whole ? circ + 10 : std::max(0.1, std::max(0.0, health) / 100 * circ - 13);
     std::wstring s = L"<svg class=\"gauge\" viewBox=\"0 0 130 130\" role=\"img\">"
         L"<circle cx=\"65\" cy=\"65\" r=\"52\" fill=\"none\" stroke=\"#e4e8ec\" stroke-width=\"13\"/>";
     if (health >= 0)
         s += std::wstring(L"<circle cx=\"65\" cy=\"65\" r=\"52\" fill=\"none\" stroke=\"") + HtmlColor(l) +
-             L"\" stroke-width=\"13\" stroke-linecap=\"round\" transform=\"rotate(-90 65 65)\" stroke-dasharray=\"" +
+             L"\" stroke-width=\"13\" stroke-linecap=\"round\" transform=\"rotate(-82.8 65 65)\" stroke-dasharray=\"" +
              SvgNum(part) + L" " + SvgNum(circ + 10) + L"\"/>";
     s += L"<text x=\"65\" y=\"75\" text-anchor=\"middle\" font-size=\"29\" font-weight=\"600\" fill=\"#1b1f24\">" +
          (health >= 0 ? PercentText(ShownHealth(health)) : std::wstring(L"?")) + L"</text></svg>";

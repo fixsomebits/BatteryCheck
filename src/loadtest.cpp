@@ -4,12 +4,24 @@
 //
 // Course: 20 seconds without load (reference), then full CPU load. Rated are
 //  - the voltage drop between both phases (the higher the internal resistance
-//    of the cells, the larger the drop) and
+//    of the cells, the larger the drop), in relation to the additional power
+//    and the size of the battery, and
 //  - a charge level that drops faster than the power consumption explains.
 // The limits are rules of thumb, not standardised values.
 #include <algorithm>
 #include <cmath>
 #include "loadtest.h"
+
+void SagLimits(double extraWatts, double designWh, double& warn, double& fail)
+{
+    warn = 7;
+    fail = 12;
+    if (extraWatts <= 0 || designWh <= 0) return;
+    double c = extraWatts / designWh;           // 1.0 = the battery would be empty after one hour
+    // A new battery measured 13 % per 1.0; about twice / three times as much is rated.
+    warn = std::min(18.0, std::max(warn, 25 * c));
+    fail = std::min(25.0, std::max(fail, 40 * c));
+}
 
 void LoadTest::Start(const Snapshot& s, int minutes)
 {
@@ -19,6 +31,8 @@ void LoadTest::Start(const Snapshot& s, int minutes)
     minutes_ = std::max(1, minutes);
     t0_ = s.t;
     fullSum_ = s.FullSum();
+    design_.clear();
+    for (const Battery& b : s.batteries) design_.push_back(b.relative ? kNone : b.design > 0 ? b.design : b.full);
     samples_.clear();
     OnSnapshot(s);
 }
@@ -94,18 +108,27 @@ TestResult LoadTest::Evaluate() const
 
     // voltage drop: last 10 s without load against 20..60 s under load, same battery only
     int ref = -1;
-    double u0 = 0, u1 = 0, w0 = 0, w1 = 0;
+    double u0 = 0, u1 = 0, w0 = 0, w1 = 0, peak = 0;
+    auto inWindow = [&](const TestSample& x) { return x.load && x.t >= loadStart + 20 && x.t <= loadStart + 60; };
     int n0 = 0, n1 = 0, m0 = 0, m1 = 0;
     for (const TestSample& x : samples_)
         if (!x.load) ref = x.active;
     r.battery = ref;
+    // samples with a short gap in the load are left out
+    std::vector<double> w;
+    for (const TestSample& x : samples_)
+        if (inWindow(x) && x.active == ref && x.watts > 0) w.push_back(x.watts);
+    if (!w.empty()) {
+        std::nth_element(w.begin(), w.begin() + (std::ptrdiff_t)(w.size() / 2), w.end());
+        peak = w[w.size() / 2];
+    }
     for (const TestSample& x : samples_) {
         if (x.volts <= 0 || x.active != ref || loadStart < 0) continue;
         if (!x.load && x.t >= loadStart - 10) {
             u0 += x.volts; ++n0;
             if (x.watts > 0) { w0 += x.watts; ++m0; }
         }
-        if (x.load && x.t >= loadStart + 20 && x.t <= loadStart + 60) {
+        if (inWindow(x) && !(x.watts > 0 && x.watts < 0.7 * peak)) {
             u1 += x.volts; ++n1;
             if (x.watts > 0) { w1 += x.watts; ++m1; }
         }
@@ -113,11 +136,13 @@ TestResult LoadTest::Evaluate() const
     if (n0 && n1) {
         bool enoughLoad = !m0 || !m1 || w1 / m1 > 1.3 * w0 / m0;   // otherwise there is nothing to compare
         if (enoughLoad) r.sagPercent = std::max(0.0, 100.0 * (u0 / n0 - u1 / n1) / (u0 / n0));
+        if (m0 && m1 && ref >= 0 && (size_t)ref < design_.size())
+            SagLimits(w1 / m1 - w0 / m0, design_[(size_t)ref] / 1000.0, r.sagWarn, r.sagFail);
     }
 
     bool levelMoved = pStart >= 0 && pLast >= 0 && pStart != pLast;
     if (r.loadSeconds < 60 || (r.sagPercent < 0 && !levelMoved)) return r;
-    if (r.sagPercent >= 12 || (r.excess >= 10 && r.excess >= r.expected)) r.level = Level::Bad;
+    if (r.sagPercent >= r.sagFail || (r.excess >= 10 && r.excess >= r.expected)) r.level = Level::Bad;
     else if (r.sagBad() || r.excessBad()) r.level = Level::Worn;
     else if (end_ == TestEnd::Finished || end_ == TestEnd::LowCharge) r.level = Level::Good;
     // an aborted test can show a weakness, but it is never "passed"
@@ -125,6 +150,17 @@ TestResult LoadTest::Evaluate() const
 }
 
 // ---------------------------------------------------------------- CPU load
+
+// Windows 11 slows down programs whose window is covered or in the background. During the
+// load test this would interrupt the load (available since Windows 10 1709).
+static void AllowThrottling(bool allow)
+{
+    struct { ULONG version, controlMask, stateMask; } st = { 1, allow ? 0u : 1u, 0 };   // 1 = execution speed
+    typedef BOOL(WINAPI * Fn)(HANDLE, int, LPVOID, DWORD);
+    Fn fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(
+        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetProcessInformation")));
+    if (fn) fn(GetCurrentProcess(), 4, &st, sizeof(st));    // ProcessPowerThrottling
+}
 
 DWORD WINAPI CpuLoad::Thread(void* self)
 {
@@ -144,12 +180,13 @@ void CpuLoad::Set(bool on)
     if (on == !threads_.empty()) return;
     if (on) {
         InterlockedExchange(&stop_, 0);
+        AllowThrottling(false);
         DWORD n = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
         n = std::max<DWORD>(1, std::min<DWORD>(n, 256));
         for (DWORD i = 0; i < n; ++i) {
             HANDLE h = CreateThread(nullptr, 0, Thread, this, CREATE_SUSPENDED, nullptr);
             if (!h) break;
-            SetThreadPriority(h, THREAD_PRIORITY_LOWEST);
+            SetThreadPriority(h, THREAD_PRIORITY_BELOW_NORMAL);
             ResumeThread(h);
             threads_.push_back(h);
         }
@@ -160,5 +197,6 @@ void CpuLoad::Set(bool on)
             CloseHandle(h);
         }
         threads_.clear();
+        AllowThrottling(true);
     }
 }

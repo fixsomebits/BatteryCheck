@@ -4,7 +4,7 @@
 #pragma once
 
 // keep in sync with res/app.rc, res/app.manifest and CMakeLists.txt
-#define FSBB_VERSION_W L"1.4.7"
+#define FSBB_VERSION_W L"1.4.8"
 
 #define IDI_APP 1
 
