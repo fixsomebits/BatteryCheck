@@ -16,8 +16,8 @@ the battery under load.
 
 ![BatteryCheck main window](docs/screenshots/main_en.png)
 
-*Main window with demo data. The same window with the German user interface:
-[main_de.png](docs/screenshots/main_de.png).*
+*Main window, dark appearance (serial numbers masked). Light appearance with the German user interface
+and demo data: [main_de.png](docs/screenshots/main_de.png).*
 
 ## Features
 
